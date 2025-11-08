@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Quiz Generator - Classy Edition</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;500;600&display=swap');
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    font-family: "Poppins", sans-serif;
+    background: linear-gradient(135deg, #232526, #414345);
+    color: #fff;
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .container {
+    max-width: 900px;
+    width: 90%;
+    background: rgba(255, 255, 255, 0.08);
+    backdrop-filter: blur(15px);
+    border-radius: 20px;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+    padding: 40px;
+    margin: 40px 0;
+    animation: fadeIn 0.6s ease-in-out;
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  h1 {
+    text-align: center;
+    font-weight: 600;
+    margin-bottom: 20px;
+    background: linear-gradient(90deg, #00c6ff, #0072ff);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .input-area {
+    text-align: center;
+    margin-bottom: 25px;
+  }
+
+  input {
+    padding: 12px 15px;
+    width: 60%;
+    border: none;
+    outline: none;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.2);
+    color: #fff;
+    font-size: 1em;
+    transition: 0.3s;
+  }
+
+  input::placeholder {
+    color: #ccc;
+  }
+
+  input:focus {
+    background: rgba(255, 255, 255, 0.3);
+  }
+
+  button {
+    background: linear-gradient(135deg, #00c6ff, #0072ff);
+    border: none;
+    color: white;
+    padding: 12px 20px;
+    margin-left: 10px;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+
+  button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 5px 20px rgba(0, 114, 255, 0.4);
+  }
+
+  .question {
+    background: rgba(255, 255, 255, 0.08);
+    padding: 20px;
+    border-radius: 15px;
+    margin-bottom: 15px;
+    transition: 0.3s ease;
+  }
+
+  .question:hover {
+    background: rgba(255, 255, 255, 0.15);
+  }
+
+  h3 {
+    font-weight: 500;
+  }
+
+  .options label {
+    display: block;
+    margin: 8px 0;
+    padding: 8px 12px;
+    border-radius: 8px;
+    transition: 0.3s ease;
+    cursor: pointer;
+  }
+
+  .options label:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  input[type="radio"] {
+    accent-color: #00c6ff;
+    margin-right: 8px;
+  }
+
+  .correct {
+    background-color: rgba(0, 255, 0, 0.25);
+    border-left: 4px solid #00ff66;
+  }
+
+  .wrong {
+    background-color: rgba(255, 0, 0, 0.25);
+    border-left: 4px solid #ff4444;
+  }
+
+  .explanation {
+    background: rgba(255, 255, 255, 0.1);
+    border-left: 4px solid #00c6ff;
+    margin-top: 10px;
+    padding: 10px;
+    border-radius: 8px;
+    font-size: 0.9em;
+  }
+
+  #submitBtn {
+    display: none;
+    margin-top: 20px;
+    margin-left: 50%;
+    transform: translateX(-50%);
+  }
+
+  .result {
+    font-size: 1.3em;
+    text-align: center;
+    font-weight: 600;
+    margin-top: 25px;
+    color: #00c6ff;
+  }
+
+  .loading {
+    text-align: center;
+    font-size: 1.2em;
+    margin-top: 20px;
+    color: #aaa;
+  }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎯Quiz Generator</h1>
+    <div class="input-area">
+      <input type="text" id="topicInput" placeholder="Enter topic (e.g., Science, History, Sports)" />
+      <button onclick="generateQuiz()">Generate Quiz</button>
+    </div>
+
+    <div id="quizArea"></div>
+    <div class="loading" id="loading"></div>
+    <button id="submitBtn" onclick="submitQuiz()">Submit Quiz</button>
+    <div id="result" class="result"></div>
+  </div>
+
+<script>
+  const quizArea = document.getElementById("quizArea");
+  const submitBtn = document.getElementById("submitBtn");
+  const result = document.getElementById("result");
+  const loading = document.getElementById("loading");
+  let currentQuestions = [];
+
+  function decodeHTML(html) {
+    const txt = document.createElement("textarea");
+    txt.innerHTML = html;
+    return txt.value;
+  }
+
+  async function getCategory(topic) {
+    const response = await fetch("https://opentdb.com/api_category.php");
+    const data = await response.json();
+    const found = data.trivia_categories.find(cat =>
+      cat.name.toLowerCase().includes(topic.toLowerCase())
+    );
+    return found ? found.id : 9;
+  }
+
+  async function generateQuiz() {
+    const topic = document.getElementById("topicInput").value.trim();
+    if (!topic) {
+      alert("Please enter a topic!");
+      return;
+    }
+
+    loading.innerHTML = "🔄 Generating quiz...";
+    quizArea.innerHTML = "";
+    result.innerHTML = "";
+    submitBtn.style.display = "none";
+
+    const categoryId = await getCategory(topic);
+
+    try {
+      const response = await fetch(
+        `https://opentdb.com/api.php?amount=10&category=${categoryId}&type=multiple`
+      );
+      const data = await response.json();
+
+      if (data.results.length === 0) {
+        loading.innerHTML = "❌ No questions found.";
+        return;
+      }
+
+      currentQuestions = data.results.map((q) => {
+        const options = [...q.incorrect_answers, q.correct_answer].sort(() => Math.random() - 0.5);
+        return {
+          question: decodeHTML(q.question),
+          options: options.map(o => decodeHTML(o)),
+          correct: decodeHTML(q.correct_answer),
+          explanation: `✅ "${decodeHTML(q.correct_answer)}" is correct because it best matches the facts from the topic "${decodeHTML(q.category)}".`
+        };
+      });
+
+      loading.innerHTML = "";
+      displayQuiz();
+    } catch (error) {
+      loading.innerHTML = "⚠️ Error fetching quiz data.";
+      console.error(error);
+    }
+  }
+
+  function displayQuiz() {
+    quizArea.innerHTML = "";
+    currentQuestions.forEach((q, index) => {
+      const div = document.createElement("div");
+      div.className = "question";
+      div.innerHTML = `
+        <h3>${index + 1}. ${q.question}</h3>
+        <div class="options">
+          ${q.options.map(opt => `
+            <label>
+              <input type="radio" name="q${index}" value="${opt}"> ${opt}
+            </label>`
+          ).join("")}
+        </div>
+      `;
+      quizArea.appendChild(div);
+    });
+    submitBtn.style.display = "inline-block";
+  }
+
+  function submitQuiz() {
+    let score = 0;
+    const questions = document.querySelectorAll(".question");
+
+    currentQuestions.forEach((q, index) => {
+      const selected = document.querySelector(`input[name="q${index}"]:checked`);
+      const labels = questions[index].querySelectorAll("label");
+
+      labels.forEach(label => {
+        const input = label.querySelector("input");
+        const val = input.value;
+        if (val === q.correct) label.classList.add("correct");
+        if (selected && selected.value === val && val !== q.correct) label.classList.add("wrong");
+        input.disabled = true;
+      });
+
+      const expDiv = document.createElement("div");
+      expDiv.classList.add("explanation");
+      expDiv.innerHTML = q.explanation;
+      questions[index].appendChild(expDiv);
+
+      if (selected && selected.value === q.correct) score++;
+    });
+
+    result.innerHTML = `🏁 You scored ${score} / ${currentQuestions.length}`;
+    submitBtn.disabled = true;
+  }
+</script>
+</body>
+</html>
